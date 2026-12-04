@@ -42,6 +42,10 @@ services:
       INFLUXDB_TOKEN: TokenSecretoEstaticoParaOTelegraf2026LabIoT
       GF_DASHBOARDS_MIN_REFRESH_INTERVAL: "2s"
       GF_USERS_DEFAULT_THEME: light
+      GF_INSTALL_PLUGINS: grafana-athena-datasource
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN}
     volumes:
       - grafana_data:/var/lib/grafana
       # Estrutura esperada na VM:

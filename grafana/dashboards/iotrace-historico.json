@@ -1,0 +1,1435 @@
+{
+  "annotations": [
+    {
+      "kind": "AnnotationQuery",
+      "spec": {
+        "builtIn": true,
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "query": {
+          "datasource": {
+            "name": "-- Grafana --"
+          },
+          "group": "grafana",
+          "kind": "DataQuery",
+          "spec": {},
+          "version": "v0"
+        }
+      }
+    }
+  ],
+  "cursorSync": "Crosshair",
+  "editable": true,
+  "elements": {
+    "panel-1": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "",
+        "id": 1,
+        "links": [],
+        "title": "",
+        "vizConfig": {
+          "group": "text",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {},
+              "overrides": []
+            },
+            "options": {
+              "code": {
+                "language": "plaintext",
+                "showLineNumbers": false,
+                "showMiniMap": false
+              },
+              "content": "# *Histórico de telemetria*\nEscolha o **Carro 1** e a **Sessão X**, depois o **Carro 2** e a **Sessão Y** para comparar. O Carro 2 pode ser o mesmo veículo do Carro 1. Use o período no seletor de tempo (canto superior direito).",
+              "mode": "markdown"
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-10": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default"
+                      },
+                      "format": 1,
+                      "rawSQL": "SELECT 'Carro 1 • ${veiculo_a}' AS \"Carro\", count(*) AS \"Leituras\", round(min(CAST(${sensor} AS double)), 2) AS \"Mínimo\", round(avg(CAST(${sensor} AS double)), 2) AS \"Média\", round(max(CAST(${sensor} AS double)), 2) AS \"Máximo\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' UNION ALL SELECT 'Carro 2 • ${veiculo_b}' AS \"Carro\", count(*) AS \"Leituras\", round(min(CAST(${sensor} AS double)), 2) AS \"Mínimo\", round(avg(CAST(${sensor} AS double)), 2) AS \"Média\", round(max(CAST(${sensor} AS double)), 2) AS \"Máximo\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}'"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Mínimo, média e máximo do sensor selecionado: Carro 1 (sessão X) contra Carro 2 (sessão Y).",
+        "id": 10,
+        "links": [],
+        "title": "Resumo da comparação",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "align": "auto",
+                  "cellOptions": {
+                    "type": "auto"
+                  },
+                  "footer": {
+                    "reducers": []
+                  },
+                  "inspect": false
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-3": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
+                      },
+                      "format": 1,
+                      "rawSQL": "WITH v AS (SELECT veiculo_id, sessao_id, volta, date_diff('millisecond', min(from_iso8601_timestamp(\"timestamp\")), max(from_iso8601_timestamp(\"timestamp\"))) / 1000.0 AS tempo FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY veiculo_id, sessao_id, volta HAVING count(DISTINCT geolocalizacao_indice_ponto) >= 0.95 * max(geolocalizacao_total_pontos)) SELECT concat(cast(cast(floor(min(tempo) / 60) AS integer) AS varchar), ':', lpad(format('%.3f', min(tempo) - 60 * floor(min(tempo) / 60)), 6, '0')) AS \"Melhor volta\" FROM v"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Menor tempo entre as voltas completas (≥95% dos pontos da pista) do Carro 1 na Sessão X. Tempo = último − primeiro timestamp da volta.",
+        "id": 3,
+        "links": [],
+        "title": "Melhor volta • Carro 1 (sessão X)",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "dark-red",
+                  "mode": "fixed"
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "none",
+              "graphMode": "none",
+              "justifyMode": "left",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-4": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
+                      },
+                      "format": 1,
+                      "rawSQL": "WITH v AS (\r\n    SELECT\r\n        veiculo_id,\r\n        sessao_id,\r\n        volta,\r\n        date_diff(\r\n            'millisecond',\r\n            MIN(from_iso8601_timestamp(\"timestamp\")),\r\n            MAX(from_iso8601_timestamp(\"timestamp\"))\r\n        ) / 1000.0 AS tempo\r\n    FROM tb_trusted_ingestions\r\n    WHERE (\r\n        (\r\n            veiculo_id = '${veiculo_a}'\r\n            AND sessao_id = '${sessao_a}'\r\n        )\r\n        OR (\r\n            veiculo_id = '${veiculo_b}'\r\n            AND sessao_id = '${sessao_b}'\r\n        )\r\n    )\r\n    AND ymd BETWEEN\r\n        date_format(\r\n            from_unixtime(${__from} / 1000),\r\n            '%Y%m%d'\r\n        )\r\n        AND\r\n        date_format(\r\n            from_unixtime(${__to} / 1000),\r\n            '%Y%m%d'\r\n        )\r\n    GROUP BY\r\n        veiculo_id,\r\n        sessao_id,\r\n        volta\r\n    HAVING COUNT(DISTINCT geolocalizacao_indice_ponto)\r\n        >= 0.95 * MAX(geolocalizacao_total_pontos)\r\n)\r\nSELECT\r\n    MIN(tempo) FILTER (\r\n        WHERE veiculo_id = '${veiculo_a}'\r\n    )\r\n    -\r\n    (\r\n        MIN(tempo) FILTER (\r\n            WHERE veiculo_id = '${veiculo_b}'\r\n        ) + 5\r\n    ) AS \"Diferença\"\r\nFROM v"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Melhor volta do Carro 1 (sessão X) menos a do Carro 2 (sessão Y). Negativo = Carro 1 mais rápido.",
+        "id": 4,
+        "links": [],
+        "title": "Diferença para a referência (Carro 1 − Carro 2)",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "decimals": 3,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 0
+                    }
+                  ]
+                },
+                "unit": "s"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "left",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-5": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default"
+                      },
+                      "format": 1,
+                      "rawSQL": "SELECT avg(metricas_pressao_oleo_pressao_oleo_bar) AS \"Pressão do óleo\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}'"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Pressão média do óleo do Carro 1 na Sessão X.",
+        "id": 5,
+        "links": [],
+        "title": "Pressão média do óleo • Carro 1",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "fixedColor": "dark-gray",
+                  "mode": "fixed"
+                },
+                "decimals": 2,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                },
+                "unit": "pressurebar"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "none",
+              "graphMode": "none",
+              "justifyMode": "left",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-6": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default"
+                      },
+                      "format": 1,
+                      "rawSQL": "SELECT 100.0 * count_if(metricas_pressao_oleo_pressao_oleo_bar < ${oleo_min} OR metricas_pressao_oleo_pressao_oleo_bar > ${oleo_max} OR metricas_temperatura_arrefecimento_temperatura_arrefecimento_c > ${arref_max} OR metricas_temperatura_freio_de_temperatura_freio_c > ${freio_max} OR metricas_temperatura_freio_dd_temperatura_freio_c > ${freio_max} OR metricas_temperatura_freio_te_temperatura_freio_c > ${freio_max} OR metricas_temperatura_freio_td_temperatura_freio_c > ${freio_max} OR metricas_rpm_motor_rotacao_motor_rpm > ${rpm_max}) / NULLIF(count(*), 0) AS \"Fora dos limites\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}'"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "% de leituras do Carro 1 (sessão X) fora dos limites (constantes ocultas: oleo_min/max, arref_max, freio_max, rpm_max).",
+        "id": 6,
+        "links": [],
+        "title": "Leituras fora dos limites¹ • Carro 1",
+        "vizConfig": {
+          "group": "stat",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "thresholds"
+                },
+                "decimals": 1,
+                "max": 100,
+                "min": 0,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    },
+                    {
+                      "color": "red",
+                      "value": 10
+                    }
+                  ]
+                },
+                "unit": "percent"
+              },
+              "overrides": []
+            },
+            "options": {
+              "colorMode": "value",
+              "graphMode": "none",
+              "justifyMode": "left",
+              "orientation": "auto",
+              "percentChangeColorMode": "standard",
+              "reduceOptions": {
+                "calcs": [
+                  "lastNotNull"
+                ],
+                "fields": "",
+                "values": false
+              },
+              "showPercentChange": false,
+              "textMode": "value",
+              "wideLayout": true
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-7": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
+                      },
+                      "format": 1,
+                      "rawSQL": "SELECT trecho AS \"Trecho percorrido da volta (%)\", max(CASE WHEN veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' THEN m END) AS \"Carro 1 • Sessão X\", max(CASE WHEN veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}' THEN m END) AS \"Carro 2 • Sessão Y\" FROM (SELECT veiculo_id, sessao_id, round(100.0 * geolocalizacao_indice_ponto / NULLIF(geolocalizacao_total_pontos, 0)) AS trecho, avg(${sensor}) AS m FROM tb_trusted_ingestions WHERE ((veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}') OR (veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}')) AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY 1, 2, 3) GROUP BY trecho ORDER BY trecho"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Média do sensor selecionado por trecho percorrido da volta (0–100%): Carro 1 na Sessão X contra Carro 2 na Sessão Y.",
+        "id": 7,
+        "links": [],
+        "title": "Comparação do sensor",
+        "vizConfig": {
+          "group": "trend",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "barAlignment": 0,
+                  "barWidthFactor": 0.6,
+                  "drawStyle": "line",
+                  "fillOpacity": 0,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "insertNulls": false,
+                  "lineInterpolation": "linear",
+                  "lineWidth": 2,
+                  "pointSize": 5,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "showPoints": "never",
+                  "showValues": false,
+                  "spanNulls": true,
+                  "stacking": {
+                    "group": "A",
+                    "mode": "none"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Carro 1 • Sessão X"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-red",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Carro 2 • Sessão Y"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.lineStyle",
+                      "value": {
+                        "dash": [
+                          10,
+                          10
+                        ],
+                        "fill": "dash"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "multi",
+                "sort": "none"
+              },
+              "xField": "Trecho percorrido da volta (%)"
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-8": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default"
+                      },
+                      "format": 1,
+                      "rawSQL": "WITH v AS (SELECT veiculo_id, sessao_id, volta, date(min(from_iso8601_timestamp(\"timestamp\"))) AS dia, date_diff('millisecond', min(from_iso8601_timestamp(\"timestamp\")), max(from_iso8601_timestamp(\"timestamp\"))) / 1000.0 AS tempo FROM tb_trusted_ingestions WHERE veiculo_id IN ('${veiculo_a}', '${veiculo_b}') AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY veiculo_id, sessao_id, volta HAVING count(DISTINCT geolocalizacao_indice_ponto) >= 0.95 * max(geolocalizacao_total_pontos)) SELECT date_format(dia, '%d/%m') AS \"Dia\", round(min(CASE WHEN veiculo_id = '${veiculo_a}' THEN tempo END), 3) AS \"Carro 1\", round(min(CASE WHEN veiculo_id = '${veiculo_b}' THEN tempo END), 3) AS \"Carro 2\" FROM v GROUP BY dia ORDER BY dia"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Melhor volta completa de cada dia, em segundos, para o Carro 1 e o Carro 2.",
+        "id": 8,
+        "links": [],
+        "title": "Tempo de volta por dia",
+        "vizConfig": {
+          "group": "barchart",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "color": {
+                  "mode": "palette-classic"
+                },
+                "custom": {
+                  "axisBorderShow": false,
+                  "axisCenteredZero": false,
+                  "axisColorMode": "text",
+                  "axisLabel": "",
+                  "axisPlacement": "auto",
+                  "fillOpacity": 80,
+                  "gradientMode": "none",
+                  "hideFrom": {
+                    "legend": false,
+                    "tooltip": false,
+                    "viz": false
+                  },
+                  "lineWidth": 1,
+                  "scaleDistribution": {
+                    "type": "linear"
+                  },
+                  "thresholdsStyle": {
+                    "mode": "off"
+                  }
+                },
+                "decimals": 2,
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                },
+                "unit": "s"
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Carro 1"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-red",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Carro 2"
+                  },
+                  "properties": [
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "barRadius": 0,
+              "barWidth": 0.7,
+              "fullHighlight": false,
+              "groupWidth": 0.7,
+              "legend": {
+                "calcs": [],
+                "displayMode": "list",
+                "placement": "bottom",
+                "showLegend": true
+              },
+              "orientation": "vertical",
+              "showValue": "always",
+              "stacking": "none",
+              "tooltip": {
+                "hideZeros": false,
+                "mode": "single",
+                "sort": "none"
+              },
+              "xField": "Dia",
+              "xTickLabelRotation": 0,
+              "xTickLabelSpacing": 0
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    },
+    "panel-9": {
+      "kind": "Panel",
+      "spec": {
+        "data": {
+          "kind": "QueryGroup",
+          "spec": {
+            "queries": [
+              {
+                "kind": "PanelQuery",
+                "spec": {
+                  "hidden": false,
+                  "query": {
+                    "datasource": {
+                      "name": "iotrace-athena"
+                    },
+                    "group": "grafana-athena-datasource",
+                    "kind": "DataQuery",
+                    "spec": {
+                      "connectionArgs": {
+                        "catalog": "__default",
+                        "database": "__default",
+                        "region": "__default"
+                      },
+                      "format": 1,
+                      "rawSQL": "WITH v AS (SELECT veiculo_id, sessao_id, volta, date_diff('millisecond', min(from_iso8601_timestamp(\"timestamp\")), max(from_iso8601_timestamp(\"timestamp\"))) / 1000.0 AS tempo FROM tb_trusted_ingestions WHERE veiculo_id IN ('${veiculo_a}', '${veiculo_b}') AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY veiculo_id, sessao_id, volta HAVING count(DISTINCT geolocalizacao_indice_ponto) >= 0.95 * max(geolocalizacao_total_pontos)), m AS (SELECT veiculo_id, sessao_id, min(tempo) AS melhor FROM v GROUP BY veiculo_id, sessao_id) SELECT t.veiculo_id AS veiculo_id, t.sessao_id AS sessao_id, concat(date_format(min(from_iso8601_timestamp(\"timestamp\")), '%d/%m'), ' / ', substr(t.sessao_id, 1, 8)) AS \"Data / sessão\", count(DISTINCT t.volta) AS \"Voltas\", concat(cast(cast(floor(m.melhor / 60) AS integer) AS varchar), ':', lpad(format('%.3f', m.melhor - 60 * floor(m.melhor / 60)), 6, '0')) AS \"Melhor volta\", round(avg(t.metricas_pressao_oleo_pressao_oleo_bar), 2) AS \"Pressão do óleo (bar)\", round(max(t.metricas_temperatura_arrefecimento_temperatura_arrefecimento_c), 1) AS \"Arrefecimento máx. (°C)\", round(100.0 * count_if(t.metricas_pressao_oleo_pressao_oleo_bar < ${oleo_min} OR t.metricas_pressao_oleo_pressao_oleo_bar > ${oleo_max} OR t.metricas_temperatura_arrefecimento_temperatura_arrefecimento_c > ${arref_max} OR t.metricas_temperatura_freio_de_temperatura_freio_c > ${freio_max} OR t.metricas_temperatura_freio_dd_temperatura_freio_c > ${freio_max} OR t.metricas_temperatura_freio_te_temperatura_freio_c > ${freio_max} OR t.metricas_temperatura_freio_td_temperatura_freio_c > ${freio_max} OR t.metricas_rpm_motor_rotacao_motor_rpm > ${rpm_max}) / NULLIF(count(*), 0), 1) AS \"Fora dos limites (%)\", 'Definir Carro 1' AS \"Carro 1\", 'Definir Carro 2' AS \"Carro 2\" FROM tb_trusted_ingestions t LEFT JOIN m ON m.veiculo_id = t.veiculo_id AND m.sessao_id = t.sessao_id WHERE t.veiculo_id IN ('${veiculo_a}', '${veiculo_b}') AND t.ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY t.veiculo_id, t.sessao_id, m.melhor ORDER BY min(from_iso8601_timestamp(\"timestamp\")) DESC"
+                    },
+                    "version": "v0"
+                  },
+                  "refId": "A"
+                }
+              }
+            ],
+            "queryOptions": {},
+            "transformations": []
+          }
+        },
+        "description": "Sessões dos dois veículos selecionados. Clique em “Definir Carro 1” ou “Definir Carro 2” para escolher a sessão.",
+        "id": 9,
+        "links": [],
+        "title": "Sessões dos veículos",
+        "vizConfig": {
+          "group": "table",
+          "kind": "VizConfig",
+          "spec": {
+            "fieldConfig": {
+              "defaults": {
+                "custom": {
+                  "align": "auto",
+                  "cellOptions": {
+                    "type": "auto"
+                  },
+                  "footer": {
+                    "reducers": []
+                  },
+                  "inspect": false
+                },
+                "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": 0
+                    },
+                    {
+                      "color": "red",
+                      "value": 80
+                    }
+                  ]
+                }
+              },
+              "overrides": [
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "sessao_id"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.hideFrom.viz",
+                      "value": true
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "veiculo_id"
+                  },
+                  "properties": [
+                    {
+                      "id": "displayName",
+                      "value": "Veículo"
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Fora dos limites (%)"
+                  },
+                  "properties": [
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "mode": "thresholds"
+                      }
+                    },
+                    {
+                      "id": "thresholds",
+                      "value": {
+                        "mode": "absolute",
+                        "steps": [
+                          {
+                            "color": "green",
+                            "value": 0
+                          },
+                          {
+                            "color": "orange",
+                            "value": 1
+                          },
+                          {
+                            "color": "red",
+                            "value": 10
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Carro 1"
+                  },
+                  "properties": [
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "title": "Definir Carro 1",
+                          "url": "/d/iotrace-historico?${__url_time_range}&var-veiculo_a=${__data.fields.veiculo_id}&var-sessao_a=${__data.fields.sessao_id}&var-veiculo_b=${veiculo_b}&var-sessao_b=${sessao_b}&var-sensor=${sensor}"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "dark-red",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "matcher": {
+                    "id": "byName",
+                    "options": "Carro 2"
+                  },
+                  "properties": [
+                    {
+                      "id": "links",
+                      "value": [
+                        {
+                          "title": "Definir Carro 2",
+                          "url": "/d/iotrace-historico?${__url_time_range}&var-veiculo_a=${veiculo_a}&var-sessao_a=${sessao_a}&var-veiculo_b=${__data.fields.veiculo_id}&var-sessao_b=${__data.fields.sessao_id}&var-sensor=${sensor}"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "color",
+                      "value": {
+                        "fixedColor": "gray",
+                        "mode": "fixed"
+                      }
+                    },
+                    {
+                      "id": "custom.cellOptions",
+                      "value": {
+                        "type": "color-text"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "options": {
+              "cellHeight": "sm",
+              "showHeader": true
+            }
+          },
+          "version": "13.0.2"
+        }
+      }
+    }
+  },
+  "layout": {
+    "kind": "GridLayout",
+    "spec": {
+      "items": [
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-1"
+            },
+            "height": 3,
+            "width": 24,
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-3"
+            },
+            "height": 5,
+            "width": 6,
+            "x": 0,
+            "y": 3
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-4"
+            },
+            "height": 5,
+            "width": 6,
+            "x": 6,
+            "y": 3
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-5"
+            },
+            "height": 5,
+            "width": 6,
+            "x": 12,
+            "y": 3
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-6"
+            },
+            "height": 5,
+            "width": 6,
+            "x": 18,
+            "y": 3
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-7"
+            },
+            "height": 10,
+            "width": 17,
+            "x": 0,
+            "y": 8
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-8"
+            },
+            "height": 10,
+            "width": 7,
+            "x": 17,
+            "y": 8
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-9"
+            },
+            "height": 10,
+            "width": 17,
+            "x": 0,
+            "y": 18
+          }
+        },
+        {
+          "kind": "GridLayoutItem",
+          "spec": {
+            "element": {
+              "kind": "ElementReference",
+              "name": "panel-10"
+            },
+            "height": 10,
+            "width": 7,
+            "x": 17,
+            "y": 18
+          }
+        }
+      ]
+    }
+  },
+  "links": [],
+  "liveNow": false,
+  "preload": false,
+  "tags": [
+    "iotrace",
+    "historico",
+    "athena"
+  ],
+  "timeSettings": {
+    "autoRefresh": "",
+    "autoRefreshIntervals": [
+      "1m",
+      "5m",
+      "15m"
+    ],
+    "fiscalYearStartMonth": 0,
+    "from": "now-5d",
+    "hideTimepicker": false,
+    "quickRanges": [
+      {
+        "display": "Últimos 5 dias",
+        "from": "now-5d",
+        "to": "now"
+      },
+      {
+        "display": "Últimos 3 dias",
+        "from": "now-3d",
+        "to": "now"
+      },
+      {
+        "display": "Último dia",
+        "from": "now-1d",
+        "to": "now"
+      }
+    ],
+    "timezone": "America/Sao_Paulo",
+    "to": "now"
+  },
+  "title": "Histórico de telemetria",
+  "variables": [
+    {
+      "kind": "QueryVariable",
+      "spec": {
+        "allowCustomValue": true,
+        "current": {
+          "text": "CAR_001",
+          "value": "CAR_001"
+        },
+        "hide": "dontHide",
+        "includeAll": false,
+        "label": "Carro 1",
+        "multi": false,
+        "name": "veiculo_a",
+        "options": [],
+        "query": {
+          "datasource": {
+            "name": "iotrace-athena"
+          },
+          "group": "grafana-athena-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "connectionArgs": {
+              "catalog": "__default",
+              "database": "__default",
+              "region": "__default"
+            },
+            "format": 1,
+            "rawSQL": "SELECT DISTINCT veiculo_id FROM tb_trusted_ingestions WHERE ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' ORDER BY 1",
+            "refId": "veiculo_a"
+          },
+          "version": "v0"
+        },
+        "refresh": "onTimeRangeChanged",
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
+        "sort": "alphabeticalAsc"
+      }
+    },
+    {
+      "kind": "QueryVariable",
+      "spec": {
+        "allowCustomValue": true,
+        "current": {
+          "text": "636bb25f-f902-4925-bf37-e0e3a79ea768",
+          "value": "636bb25f-f902-4925-bf37-e0e3a79ea768"
+        },
+        "hide": "dontHide",
+        "includeAll": false,
+        "label": "Sessão X (Carro 1)",
+        "multi": false,
+        "name": "sessao_a",
+        "options": [],
+        "query": {
+          "datasource": {
+            "name": "iotrace-athena"
+          },
+          "group": "grafana-athena-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "connectionArgs": {
+              "catalog": "__default",
+              "database": "__default",
+              "region": "__default"
+            },
+            "format": 1,
+            "rawSQL": "SELECT sessao_id FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY sessao_id ORDER BY min(from_iso8601_timestamp(\"timestamp\")) DESC",
+            "refId": "sessao_a"
+          },
+          "version": "v0"
+        },
+        "refresh": "onTimeRangeChanged",
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
+        "sort": "disabled"
+      }
+    },
+    {
+      "kind": "QueryVariable",
+      "spec": {
+        "allowCustomValue": true,
+        "current": {
+          "text": "CAR_002",
+          "value": "CAR_002"
+        },
+        "hide": "dontHide",
+        "includeAll": false,
+        "label": "Carro 2",
+        "multi": false,
+        "name": "veiculo_b",
+        "options": [],
+        "query": {
+          "datasource": {
+            "name": "iotrace-athena"
+          },
+          "group": "grafana-athena-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "connectionArgs": {
+              "catalog": "__default",
+              "database": "__default",
+              "region": "__default"
+            },
+            "format": 1,
+            "rawSQL": "SELECT DISTINCT veiculo_id FROM tb_trusted_ingestions WHERE ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' ORDER BY 1",
+            "refId": "veiculo_b"
+          },
+          "version": "v0"
+        },
+        "refresh": "onTimeRangeChanged",
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
+        "sort": "alphabeticalAsc"
+      }
+    },
+    {
+      "kind": "QueryVariable",
+      "spec": {
+        "allowCustomValue": true,
+        "current": {
+          "text": "254231f2-a987-4384-89b7-2f28613295d2",
+          "value": "254231f2-a987-4384-89b7-2f28613295d2"
+        },
+        "hide": "dontHide",
+        "includeAll": false,
+        "label": "Sessão Y (Carro 2)",
+        "multi": false,
+        "name": "sessao_b",
+        "options": [],
+        "query": {
+          "datasource": {
+            "name": "iotrace-athena"
+          },
+          "group": "grafana-athena-datasource",
+          "kind": "DataQuery",
+          "spec": {
+            "connectionArgs": {
+              "catalog": "__default",
+              "database": "__default",
+              "region": "__default"
+            },
+            "format": 1,
+            "rawSQL": "SELECT sessao_id FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_b}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY sessao_id ORDER BY min(from_iso8601_timestamp(\"timestamp\")) DESC",
+            "refId": "sessao_b"
+          },
+          "version": "v0"
+        },
+        "refresh": "onTimeRangeChanged",
+        "regex": "",
+        "regexApplyTo": "value",
+        "skipUrlSync": false,
+        "sort": "disabled"
+      }
+    },
+    {
+      "kind": "CustomVariable",
+      "spec": {
+        "allowCustomValue": true,
+        "current": {
+          "text": "Pressão do óleo",
+          "value": "metricas_pressao_oleo_pressao_oleo_bar"
+        },
+        "hide": "dontHide",
+        "includeAll": false,
+        "label": "Sensor",
+        "multi": false,
+        "name": "sensor",
+        "options": [],
+        "query": "Temperatura do freio - DE : metricas_temperatura_freio_de_temperatura_freio_c, Temperatura do freio - DD : metricas_temperatura_freio_dd_temperatura_freio_c, Temperatura do freio - TE : metricas_temperatura_freio_te_temperatura_freio_c, Temperatura do freio - TD : metricas_temperatura_freio_td_temperatura_freio_c, Pressão do óleo : metricas_pressao_oleo_pressao_oleo_bar, Arrefecimento : metricas_temperatura_arrefecimento_temperatura_arrefecimento_c, Rotação do motor : metricas_rpm_motor_rotacao_motor_rpm, Temperatura do pneu - DE : metricas_temperatura_pressao_pneu_de_temperatura_pneu_c, Temperatura do pneu - DD : metricas_temperatura_pressao_pneu_dd_temperatura_pneu_c, Temperatura do pneu - TE : metricas_temperatura_pressao_pneu_te_temperatura_pneu_c, Temperatura do pneu - TD : metricas_temperatura_pressao_pneu_td_temperatura_pneu_c, Pressão do pneu - DE : metricas_temperatura_pressao_pneu_de_pressao_pneu_bar, Pressão do pneu - DD : metricas_temperatura_pressao_pneu_dd_pressao_pneu_bar, Pressão do pneu - TE : metricas_temperatura_pressao_pneu_te_pressao_pneu_bar, Pressão do pneu - TD : metricas_temperatura_pressao_pneu_td_pressao_pneu_bar",
+        "skipUrlSync": false,
+        "valuesFormat": "csv"
+      }
+    },
+    {
+      "kind": "ConstantVariable",
+      "spec": {
+        "current": {
+          "text": "3.5",
+          "value": "3.5"
+        },
+        "hide": "hideVariable",
+        "label": "Óleo mín. (bar)",
+        "name": "oleo_min",
+        "query": "3.5",
+        "skipUrlSync": true
+      }
+    },
+    {
+      "kind": "ConstantVariable",
+      "spec": {
+        "current": {
+          "text": "6.0",
+          "value": "6.0"
+        },
+        "hide": "hideVariable",
+        "label": "Óleo máx. (bar)",
+        "name": "oleo_max",
+        "query": "6.0",
+        "skipUrlSync": true
+      }
+    },
+    {
+      "kind": "ConstantVariable",
+      "spec": {
+        "current": {
+          "text": "110",
+          "value": "110"
+        },
+        "hide": "hideVariable",
+        "label": "Arrefecimento máx. (°C)",
+        "name": "arref_max",
+        "query": "110",
+        "skipUrlSync": true
+      }
+    },
+    {
+      "kind": "ConstantVariable",
+      "spec": {
+        "current": {
+          "text": "650",
+          "value": "650"
+        },
+        "hide": "hideVariable",
+        "label": "Freio máx. (°C)",
+        "name": "freio_max",
+        "query": "650",
+        "skipUrlSync": true
+      }
+    },
+    {
+      "kind": "ConstantVariable",
+      "spec": {
+        "current": {
+          "text": "12000",
+          "value": "12000"
+        },
+        "hide": "hideVariable",
+        "label": "RPM máx.",
+        "name": "rpm_max",
+        "query": "12000",
+        "skipUrlSync": true
+      }
+    }
+  ]
+}

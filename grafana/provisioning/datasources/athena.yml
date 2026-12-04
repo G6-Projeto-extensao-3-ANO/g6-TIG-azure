@@ -1,0 +1,19 @@
+apiVersion: 1
+
+datasources:
+  - name: AWS Athena
+    uid: iotrace-athena
+    type: grafana-athena-datasource
+    access: proxy
+    jsonData:
+      authType: keys
+      defaultRegion: us-east-1
+      catalog: AwsDataCatalog
+      database: g6_glue_catalog_caio_2026
+      workgroup: g6-athena-workgroup-caio-2026
+      outputLocation: s3://g6-01-bucket-trusted/athena-results/
+    secureJsonData:
+      accessKey: $AWS_ACCESS_KEY_ID
+      secretKey: $AWS_SECRET_ACCESS_KEY
+      sessionToken: $AWS_SESSION_TOKEN
+    editable: true
