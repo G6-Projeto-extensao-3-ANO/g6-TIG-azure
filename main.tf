@@ -1,10 +1,17 @@
 terraform {
-  required_version = ">= 1.0.0"
+  required_version = ">= 1.2.0" # precondition exige 1.2+
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
       version = "~> 3.0"
     }
+  }
+
+  backend "azurerm" {
+    resource_group_name  = "rg-g6-base"
+    storage_account_name = "sttfstateg6proj"
+    container_name       = "tfstate"
+    key                  = "worker.tfstate"
   }
 }
 
@@ -14,11 +21,43 @@ provider "azurerm" {
 
 # 1. Busca as variáveis de rede criada separadamente:
 data "terraform_remote_state" "rede" {
-  backend = "local"
+  backend = "azurerm"
 
   config = {
-    path = "../g6-network-azure/terraform.tfstate"
+    resource_group_name  = "rg-g6-base"
+    storage_account_name = "sttfstateg6proj"
+    container_name       = "tfstate"
+    key                  = "network.tfstate"
   }
+}
+
+# 1.1 IP do Mosquitto (o Mosquitto precisa ser aplicado antes do TIG)
+data "terraform_remote_state" "mosquitto" {
+  backend = "azurerm"
+
+  config = {
+    resource_group_name  = "rg-g6-base"
+    storage_account_name = "sttfstateg6proj"
+    container_name       = "tfstate"
+    key                  = "mosquitto.tfstate"
+  }
+}
+
+# 1.2 URL do API Gateway da AWS, gravada no Key Vault pelo workflow 01
+data "azurerm_key_vault" "kv" {
+  name                = var.key_vault_name
+  resource_group_name = var.key_vault_rg
+}
+
+data "azurerm_key_vault_secret" "api_gateway" {
+  name         = "api-gateway-endpoint"
+  key_vault_id = data.azurerm_key_vault.kv.id
+}
+
+locals {
+  # try(): no destroy, se o state do Mosquitto já estiver vazio, não quebra
+  mqtt_host = try(data.terraform_remote_state.mosquitto.outputs.mosquitto_private_ip, "")
+  api_url   = data.azurerm_key_vault_secret.api_gateway.value
 }
 
 # 2. Conectando na SUB-Rede criada anteriormente:
@@ -114,8 +153,14 @@ locals {
     PUBLIC_IP=$(curl -s -m 5 -H Metadata:true "http://169.254.169.254/metadata/instance/network/interface/0/ipv4/ipAddress/0/publicIpAddress?api-version=2021-02-01&format=text" || true)
     if [ -z "$PUBLIC_IP" ]; then PUBLIC_IP=$(curl -s -m 5 https://ifconfig.me || true); fi
     echo "GRAFANA_DOMAIN=$${PUBLIC_IP:-localhost}" > $APP/.env
+    echo "MQTT_HOST=${local.mqtt_host}" >> $APP/.env
+    echo "AWS_API_URL=${local.api_url}" >> $APP/.env
+    echo "AWS_ACCESS_KEY_ID=${var.aws_access_key_id}" >> $APP/.env
+    echo "AWS_SECRET_ACCESS_KEY=${var.aws_secret_access_key}" >> $APP/.env
+    echo "AWS_SESSION_TOKEN=${var.aws_session_token}" >> $APP/.env
 
     chown -R azureuser:azureuser $APP
+    chmod 600 $APP/.env
     chmod -R a+rX $APP/grafana
     cd $APP
     docker compose up -d
@@ -133,6 +178,13 @@ resource "azurerm_virtual_machine_extension" "deploy_stack" {
   protected_settings = jsonencode({
     script = base64encode(local.setup_script)
   })
+
+  lifecycle {
+    precondition {
+      condition     = local.mqtt_host != ""
+      error_message = "IP do Mosquitto não encontrado em mosquitto.tfstate. Suba o Mosquitto antes do TIG."
+    }
+  }
 }
 
 # 6. EXPORTA o tamanho efetivo da VM (útil quando o script de fallback troca o tamanho)
