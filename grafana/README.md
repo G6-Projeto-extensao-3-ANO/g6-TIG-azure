@@ -1,5 +1,14 @@
 # IoTrace — Grafana em tempo real
 
+O dashboard **IoTrace | Análise da equipe** é provisionado automaticamente em
+`/grafana/d/iotrace-equipe`. Selecione um cliente e dois veículos para comparar
+volta, pneus, freios, motor e arrefecimento lado a lado. Os filtros nativos
+permitem selecionar o mesmo veículo nas duas posições. O total de voltas e o
+nome do piloto não constam no contrato de telemetria.
+
+Após alterar o dashboard de tempo real, execute `node grafana/build-team-dashboard.mjs`
+para atualizar o JSON da equipe. O provisionador recarrega o arquivo na VM.
+
 Dashboard provisionável: [`dashboards/iotrace.json`](dashboards/iotrace.json).
 UID: `iotrace-telemetria`. Usa somente Canvas, Table, Time series e a fonte
 Dashboard, todos nativos do Grafana. Não precisa instalar plugins, habilitar HTML
