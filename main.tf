@@ -183,8 +183,6 @@ resource "azurerm_virtual_machine_extension" "deploy_stack" {
   type                 = "CustomScript"
   type_handler_version = "2.1"
 
-  force_update_tag = sha256(local.setup_script)
-
   protected_settings = jsonencode({
     script = base64encode(local.setup_script)
   })
