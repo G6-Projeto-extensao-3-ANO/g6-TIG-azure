@@ -126,22 +126,27 @@ resource "azurerm_linux_virtual_machine" "vm_worker" {
 #    descobre o IP público pelo serviço de metadados do Azure e grava no .env.
 locals {
   setup_script = <<-EOT
-    #!/bin/bash
-    set -e
-    export DEBIAN_FRONTEND=noninteractive
+  #!/bin/bash
+  set -eu
+  export DEBIAN_FRONTEND=noninteractive
 
-    # Limpa possíveis inconsistências nas listas locais do APT
-    apt-get clean
-    rm -rf /var/lib/apt/lists/*
+  # Espera o cloud-init e qualquer apt em andamento terminarem
+  cloud-init status --wait || true
+  for i in $(seq 1 60); do
+    if fuser /var/lib/dpkg/lock-frontend /var/lib/apt/lists/lock >/dev/null 2>&1; then
+      sleep 5
+    else
+      break
+    fi
+  done
 
-    # Recria o diretório temporário utilizado pelo APT
-    mkdir -p /var/lib/apt/lists/partial
+  # update com retry (sem apagar as listas)
+  for i in 1 2 3; do
+    apt-get update -o Acquire::Retries=3 && break
+    sleep 10
+  done
 
-    # Atualiza os repositórios, com tentativas em caso de falha de rede
-    apt-get update -o Acquire::Retries=3
-
-    # Instala as dependências
-    apt-get install -y docker.io docker-compose-v2 curl
+  apt-get install -y docker.io docker-compose-v2 curl
 
     # Configura o Docker
     systemctl enable --now docker
