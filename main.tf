@@ -145,9 +145,17 @@ locals {
     echo '${base64encode(replace(file("${path.module}/nginx.conf"), "\r", ""))}'         | base64 -d > $APP/nginx/default.conf
     echo '${base64encode(replace(file("${path.module}/telegraf.conf"), "\r", ""))}'      | base64 -d > $APP/telegraf/telegraf.conf
 
-    echo '${base64encode(replace(file("${path.module}/grafana/provisioning/dashboards/dashboards.yml"), "\r", ""))}' | base64 -d > $APP/grafana/provisioning/dashboards/dashboards.yml
-    echo '${base64encode(replace(file("${path.module}/grafana/provisioning/datasources/influxdb.yml"), "\r", ""))}'  | base64 -d > $APP/grafana/provisioning/datasources/influxdb.yml
+    # Dashboards do Grafana
     echo '${base64gzip(file("${path.module}/grafana/dashboards/iotrace.json"))}' | base64 -d | gunzip > $APP/grafana/dashboards/iotrace.json
+
+    echo '${base64gzip(file("${path.module}/grafana/dashboards/iotrace-equipe.json"))}' | base64 -d | gunzip > $APP/grafana/dashboards/iotrace-equipe.json
+
+    echo '${base64gzip(file("${path.module}/grafana/dashboards/iotrace-historico.json"))}' | base64 -d | gunzip > $APP/grafana/dashboards/iotrace-historico.json
+
+    # Provisionamento do Grafana
+    echo '${base64encode(replace(file("${path.module}/grafana/provisioning/dashboards/dashboards.yml"), "\r", ""))}' | base64 -d > $APP/grafana/provisioning/dashboards/dashboards.yml
+
+    echo '${base64encode(replace(file("${path.module}/grafana/provisioning/datasources/influxdb.yml"), "\r", ""))}' | base64 -d > $APP/grafana/provisioning/datasources/influxdb.yml
 
     # IP público (metadados do Azure); se falhar, tenta um serviço externo
     PUBLIC_IP=$(curl -s -m 5 -H Metadata:true "http://169.254.169.254/metadata/instance/network/interface/0/ipv4/ipAddress/0/publicIpAddress?api-version=2021-02-01&format=text" || true)
@@ -174,6 +182,8 @@ resource "azurerm_virtual_machine_extension" "deploy_stack" {
   publisher            = "Microsoft.Azure.Extensions"
   type                 = "CustomScript"
   type_handler_version = "2.1"
+
+  force_update_tag = sha256(local.setup_script)
 
   protected_settings = jsonencode({
     script = base64encode(local.setup_script)
