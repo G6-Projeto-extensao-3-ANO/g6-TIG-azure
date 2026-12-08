@@ -130,8 +130,20 @@ locals {
     set -e
     export DEBIAN_FRONTEND=noninteractive
 
-    apt-get update -y
+    # Limpa possíveis inconsistências nas listas locais do APT
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
+
+    # Recria o diretório temporário utilizado pelo APT
+    mkdir -p /var/lib/apt/lists/partial
+
+    # Atualiza os repositórios, com tentativas em caso de falha de rede
+    apt-get update -o Acquire::Retries=3
+
+    # Instala as dependências
     apt-get install -y docker.io docker-compose-v2 curl
+
+    # Configura o Docker
     systemctl enable --now docker
     usermod -aG docker azureuser
 
