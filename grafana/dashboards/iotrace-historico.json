@@ -81,10 +81,12 @@
                       "connectionArgs": {
                         "catalog": "__default",
                         "database": "__default",
-                        "region": "__default"
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "SELECT 'Carro 1 • ${veiculo_a}' AS \"Carro\", count(*) AS \"Leituras\", round(min(CAST(${sensor} AS double)), 2) AS \"Mínimo\", round(avg(CAST(${sensor} AS double)), 2) AS \"Média\", round(max(CAST(${sensor} AS double)), 2) AS \"Máximo\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' UNION ALL SELECT 'Carro 2 • ${veiculo_b}' AS \"Carro\", count(*) AS \"Leituras\", round(min(CAST(${sensor} AS double)), 2) AS \"Mínimo\", round(avg(CAST(${sensor} AS double)), 2) AS \"Média\", round(max(CAST(${sensor} AS double)), 2) AS \"Máximo\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}'"
+                      "rawSQL": "SELECT\r\n    'Carro 1 • ${veiculo_a}' AS \"Carro\",\r\n\r\n    COUNT(*) AS \"Leituras\",\r\n\r\n    ROUND(\r\n        MIN(TRY_CAST(payload_metricas_pressao_oleo_pressao_oleo_bar AS DOUBLE)),\r\n        2\r\n    ) AS \"Mínimo\",\r\n\r\n    ROUND(\r\n        AVG(TRY_CAST(payload_metricas_pressao_oleo_pressao_oleo_bar AS DOUBLE)),\r\n        2\r\n    ) AS \"Média\",\r\n\r\n    ROUND(\r\n        MAX(TRY_CAST(payload_metricas_pressao_oleo_pressao_oleo_bar AS DOUBLE)),\r\n        2\r\n    ) AS \"Máximo\"\r\n\r\nFROM tb_trusted_ingestions\r\n\r\nWHERE veiculo_id = '${veiculo_a}'\r\n  AND sessao_id = '${sessao_a}'\r\n  AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n              AND '${__to:date:YYYYMMDD}'\r\n\r\nUNION ALL\r\n\r\nSELECT\r\n    'Carro 2 • ${veiculo_b}' AS \"Carro\",\r\n\r\n    COUNT(*) AS \"Leituras\",\r\n\r\n    ROUND(\r\n        MIN(TRY_CAST(payload_metricas_pressao_oleo_pressao_oleo_bar AS DOUBLE)),\r\n        2\r\n    ) AS \"Mínimo\",\r\n\r\n    ROUND(\r\n        AVG(TRY_CAST(payload_metricas_pressao_oleo_pressao_oleo_bar AS DOUBLE)),\r\n        2\r\n    ) AS \"Média\",\r\n\r\n    ROUND(\r\n        MAX(TRY_CAST(payload_metricas_pressao_oleo_pressao_oleo_bar AS DOUBLE)),\r\n        2\r\n    ) AS \"Máximo\"\r\n\r\nFROM tb_trusted_ingestions\r\n\r\nWHERE veiculo_id = '${veiculo_b}'\r\n  AND sessao_id = '${sessao_b}'\r\n  AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n              AND '${__to:date:YYYYMMDD}';"
                     },
                     "version": "v0"
                   },
@@ -167,7 +169,7 @@
                         "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "WITH v AS (SELECT veiculo_id, sessao_id, volta, date_diff('millisecond', min(from_iso8601_timestamp(\"timestamp\")), max(from_iso8601_timestamp(\"timestamp\"))) / 1000.0 AS tempo FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY veiculo_id, sessao_id, volta HAVING count(DISTINCT geolocalizacao_indice_ponto) >= 0.95 * max(geolocalizacao_total_pontos)) SELECT concat(cast(cast(floor(min(tempo) / 60) AS integer) AS varchar), ':', lpad(format('%.3f', min(tempo) - 60 * floor(min(tempo) / 60)), 6, '0')) AS \"Melhor volta\" FROM v"
+                      "rawSQL": "WITH v AS (\r\n    SELECT\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_volta,\r\n        date_diff(\r\n            'millisecond',\r\n            MIN(payload_timestamp),\r\n            MAX(payload_timestamp)\r\n        ) / 1000.0 AS tempo\r\n    FROM tb_trusted_ingestions\r\n    WHERE veiculo_id = '${veiculo_a}'\r\n      AND sessao_id = '${sessao_a}'\r\n      AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n                  AND '${__to:date:YYYYMMDD}'\r\n    GROUP BY veiculo_id, sessao_id, payload_volta\r\n    HAVING COUNT(DISTINCT payload_geolocalizacao_indice_ponto)\r\n        >= 0.95 * MAX(payload_geolocalizacao_total_pontos)\r\n)\r\nSELECT\r\n    concat(\r\n        CAST(CAST(floor(MIN(tempo) / 60) AS integer) AS varchar),\r\n        ':',\r\n        lpad(\r\n            format('%.3f', MIN(tempo) - 60 * floor(MIN(tempo) / 60)),\r\n            6,\r\n            '0'\r\n        )\r\n    ) AS \"Melhor payload_volta\"\r\nFROM v;"
                     },
                     "version": "v0"
                   },
@@ -179,10 +181,10 @@
             "transformations": []
           }
         },
-        "description": "Menor tempo entre as voltas completas (≥95% dos pontos da pista) do Carro 1 na Sessão X. Tempo = último − primeiro timestamp da volta.",
+        "description": "Menor tempo entre as payload_voltas completas (≥95% dos pontos da pista) do Carro 1 na Sessão X. Tempo = último − primeiro timestamp da payload_volta.",
         "id": 3,
         "links": [],
-        "title": "Melhor volta • Carro 1 (sessão X)",
+        "title": "Melhor payload_volta • Carro 1 (sessão X)",
         "vizConfig": {
           "group": "stat",
           "kind": "VizConfig",
@@ -257,7 +259,7 @@
                         "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "WITH v AS (\r\n    SELECT\r\n        veiculo_id,\r\n        sessao_id,\r\n        volta,\r\n        date_diff(\r\n            'millisecond',\r\n            MIN(from_iso8601_timestamp(\"timestamp\")),\r\n            MAX(from_iso8601_timestamp(\"timestamp\"))\r\n        ) / 1000.0 AS tempo\r\n    FROM tb_trusted_ingestions\r\n    WHERE (\r\n        (\r\n            veiculo_id = '${veiculo_a}'\r\n            AND sessao_id = '${sessao_a}'\r\n        )\r\n        OR (\r\n            veiculo_id = '${veiculo_b}'\r\n            AND sessao_id = '${sessao_b}'\r\n        )\r\n    )\r\n    AND ymd BETWEEN\r\n        date_format(\r\n            from_unixtime(${__from} / 1000),\r\n            '%Y%m%d'\r\n        )\r\n        AND\r\n        date_format(\r\n            from_unixtime(${__to} / 1000),\r\n            '%Y%m%d'\r\n        )\r\n    GROUP BY\r\n        veiculo_id,\r\n        sessao_id,\r\n        volta\r\n    HAVING COUNT(DISTINCT geolocalizacao_indice_ponto)\r\n        >= 0.95 * MAX(geolocalizacao_total_pontos)\r\n)\r\nSELECT\r\n    MIN(tempo) FILTER (\r\n        WHERE veiculo_id = '${veiculo_a}'\r\n    )\r\n    -\r\n    (\r\n        MIN(tempo) FILTER (\r\n            WHERE veiculo_id = '${veiculo_b}'\r\n        ) + 5\r\n    ) AS \"Diferença\"\r\nFROM v"
+                      "rawSQL": "WITH v AS (\r\n    SELECT\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_volta,\r\n        date_diff(\r\n            'millisecond',\r\n            MIN(payload_timestamp),\r\n            MAX(payload_timestamp)\r\n        ) / 1000.0 AS tempo\r\n    FROM tb_trusted_ingestions\r\n    WHERE (\r\n        (veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}')\r\n        OR\r\n        (veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}')\r\n    )\r\n      AND ymd BETWEEN\r\n          date_format(from_unixtime(${__from} / 1000), '%Y%m%d')\r\n          AND\r\n          date_format(from_unixtime(${__to} / 1000), '%Y%m%d')\r\n    GROUP BY veiculo_id, sessao_id, payload_volta\r\n    HAVING COUNT(DISTINCT payload_geolocalizacao_indice_ponto)\r\n        >= 0.95 * MAX(payload_geolocalizacao_total_pontos)\r\n)\r\nSELECT\r\n    MIN(tempo) FILTER (\r\n        WHERE veiculo_id = '${veiculo_a}'\r\n    )\r\n    -\r\n    (\r\n        MIN(tempo) FILTER (\r\n            WHERE veiculo_id = '${veiculo_b}'\r\n        ) + 5\r\n    ) AS \"Diferença\"\r\nFROM v;"
                     },
                     "version": "v0"
                   },
@@ -269,7 +271,7 @@
             "transformations": []
           }
         },
-        "description": "Melhor volta do Carro 1 (sessão X) menos a do Carro 2 (sessão Y). Negativo = Carro 1 mais rápido.",
+        "description": "Melhor payload_volta do Carro 1 (sessão X) menos a do Carro 2 (sessão Y). Negativo = Carro 1 mais rápido.",
         "id": 4,
         "links": [],
         "title": "Diferença para a referência (Carro 1 − Carro 2)",
@@ -343,10 +345,12 @@
                       "connectionArgs": {
                         "catalog": "__default",
                         "database": "__default",
-                        "region": "__default"
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "SELECT avg(metricas_pressao_oleo_pressao_oleo_bar) AS \"Pressão do óleo\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}'"
+                      "rawSQL": "SELECT\r\n    AVG(payload_metricas_pressao_oleo_pressao_oleo_bar)\r\n        AS \"Pressão do óleo\"\r\nFROM tb_trusted_ingestions\r\nWHERE veiculo_id = '${veiculo_a}'\r\n  AND sessao_id = '${sessao_a}'\r\n  AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n              AND '${__to:date:YYYYMMDD}';"
                     },
                     "version": "v0"
                   },
@@ -433,10 +437,12 @@
                       "connectionArgs": {
                         "catalog": "__default",
                         "database": "__default",
-                        "region": "__default"
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "SELECT 100.0 * count_if(metricas_pressao_oleo_pressao_oleo_bar < ${oleo_min} OR metricas_pressao_oleo_pressao_oleo_bar > ${oleo_max} OR metricas_temperatura_arrefecimento_temperatura_arrefecimento_c > ${arref_max} OR metricas_temperatura_freio_de_temperatura_freio_c > ${freio_max} OR metricas_temperatura_freio_dd_temperatura_freio_c > ${freio_max} OR metricas_temperatura_freio_te_temperatura_freio_c > ${freio_max} OR metricas_temperatura_freio_td_temperatura_freio_c > ${freio_max} OR metricas_rpm_motor_rotacao_motor_rpm > ${rpm_max}) / NULLIF(count(*), 0) AS \"Fora dos limites\" FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}'"
+                      "rawSQL": "SELECT\r\n    100.0 * COUNT_IF(\r\n        payload_metricas_pressao_oleo_pressao_oleo_bar < ${oleo_min}\r\n        OR payload_metricas_pressao_oleo_pressao_oleo_bar > ${oleo_max}\r\n        OR payload_metricas_temperatura_arrefecimento_temperatura_arrefecimento_c > ${arref_max}\r\n        OR payload_metricas_temperatura_freio_de_temperatura_freio_c > ${freio_max}\r\n        OR payload_metricas_temperatura_freio_dd_temperatura_freio_c > ${freio_max}\r\n        OR payload_metricas_temperatura_freio_te_temperatura_freio_c > ${freio_max}\r\n        OR payload_metricas_temperatura_freio_td_temperatura_freio_c > ${freio_max}\r\n        OR payload_metricas_rpm_motor_rotacao_motor_rpm > ${rpm_max}\r\n    ) / NULLIF(COUNT(*), 0) AS \"Fora dos limites\"\r\nFROM tb_trusted_ingestions\r\nWHERE veiculo_id = '${veiculo_a}'\r\n  AND sessao_id = '${sessao_a}'\r\n  AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n              AND '${__to:date:YYYYMMDD}';"
                     },
                     "version": "v0"
                   },
@@ -533,7 +539,7 @@
                         "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "SELECT trecho AS \"Trecho percorrido da volta (%)\", max(CASE WHEN veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}' THEN m END) AS \"Carro 1 • Sessão X\", max(CASE WHEN veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}' THEN m END) AS \"Carro 2 • Sessão Y\" FROM (SELECT veiculo_id, sessao_id, round(100.0 * geolocalizacao_indice_ponto / NULLIF(geolocalizacao_total_pontos, 0)) AS trecho, avg(${sensor}) AS m FROM tb_trusted_ingestions WHERE ((veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}') OR (veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}')) AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY 1, 2, 3) GROUP BY trecho ORDER BY trecho"
+                      "rawSQL": "SELECT\r\n    trecho AS \"Trecho percorrido da payload_volta (%)\",\r\n\r\n    MAX(\r\n        CASE\r\n            WHEN veiculo_id = '${veiculo_a}'\r\n             AND sessao_id = '${sessao_a}'\r\n            THEN m\r\n        END\r\n    ) AS \"Carro 1 • Sessão X\",\r\n\r\n    MAX(\r\n        CASE\r\n            WHEN veiculo_id = '${veiculo_b}'\r\n             AND sessao_id = '${sessao_b}'\r\n            THEN m\r\n        END\r\n    ) AS \"Carro 2 • Sessão Y\"\r\n\r\nFROM (\r\n    SELECT\r\n        veiculo_id,\r\n        sessao_id,\r\n\r\n        ROUND(\r\n            100.0 * payload_geolocalizacao_indice_ponto\r\n            / NULLIF(payload_geolocalizacao_total_pontos, 0)\r\n        ) AS trecho,\r\n\r\n        AVG(TRY_CAST(${sensor} AS DOUBLE)) AS m\r\n\r\n    FROM tb_trusted_ingestions\r\n\r\n    WHERE (\r\n        (veiculo_id = '${veiculo_a}' AND sessao_id = '${sessao_a}')\r\n        OR\r\n        (veiculo_id = '${veiculo_b}' AND sessao_id = '${sessao_b}')\r\n    )\r\n      AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n                  AND '${__to:date:YYYYMMDD}'\r\n\r\n    GROUP BY\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_geolocalizacao_indice_ponto,\r\n        payload_geolocalizacao_total_pontos\r\n)\r\n\r\nGROUP BY trecho\r\nORDER BY trecho;"
                     },
                     "version": "v0"
                   },
@@ -545,7 +551,7 @@
             "transformations": []
           }
         },
-        "description": "Média do sensor selecionado por trecho percorrido da volta (0–100%): Carro 1 na Sessão X contra Carro 2 na Sessão Y.",
+        "description": "Média do sensor selecionado por trecho percorrido da payload_volta (0–100%): Carro 1 na Sessão X contra Carro 2 na Sessão Y.",
         "id": 7,
         "links": [],
         "title": "Comparação do sensor",
@@ -661,7 +667,7 @@
                 "mode": "multi",
                 "sort": "none"
               },
-              "xField": "Trecho percorrido da volta (%)"
+              "xField": "Trecho percorrido da payload_volta (%)"
             }
           },
           "version": "13.0.2"
@@ -689,10 +695,12 @@
                       "connectionArgs": {
                         "catalog": "__default",
                         "database": "__default",
-                        "region": "__default"
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "WITH v AS (SELECT veiculo_id, sessao_id, volta, date(min(from_iso8601_timestamp(\"timestamp\"))) AS dia, date_diff('millisecond', min(from_iso8601_timestamp(\"timestamp\")), max(from_iso8601_timestamp(\"timestamp\"))) / 1000.0 AS tempo FROM tb_trusted_ingestions WHERE veiculo_id IN ('${veiculo_a}', '${veiculo_b}') AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY veiculo_id, sessao_id, volta HAVING count(DISTINCT geolocalizacao_indice_ponto) >= 0.95 * max(geolocalizacao_total_pontos)) SELECT date_format(dia, '%d/%m') AS \"Dia\", round(min(CASE WHEN veiculo_id = '${veiculo_a}' THEN tempo END), 3) AS \"Carro 1\", round(min(CASE WHEN veiculo_id = '${veiculo_b}' THEN tempo END), 3) AS \"Carro 2\" FROM v GROUP BY dia ORDER BY dia"
+                      "rawSQL": "WITH v AS (\r\n    SELECT\r\n        ymd,\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_volta,\r\n\r\n        date_diff(\r\n            'millisecond',\r\n            MIN(payload_timestamp),\r\n            MAX(payload_timestamp)\r\n        ) / 1000.0 AS tempo\r\n\r\n    FROM tb_trusted_ingestions\r\n\r\n    WHERE veiculo_id IN ('${veiculo_a}', '${veiculo_b}')\r\n      AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n                  AND '${__to:date:YYYYMMDD}'\r\n\r\n    GROUP BY\r\n        ymd,\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_volta\r\n\r\n    HAVING COUNT(DISTINCT payload_geolocalizacao_indice_ponto)\r\n        >= 0.95 * MAX(payload_geolocalizacao_total_pontos)\r\n)\r\n\r\nSELECT\r\n    date_format(\r\n        CAST(date_parse(ymd, '%Y%m%d') AS date),\r\n        '%d/%m'\r\n    ) AS \"Dia\",\r\n\r\n    ROUND(\r\n        MIN(CASE WHEN veiculo_id = '${veiculo_a}' THEN tempo END),\r\n        3\r\n    ) AS \"Carro 1\",\r\n\r\n    ROUND(\r\n        MIN(CASE WHEN veiculo_id = '${veiculo_b}' THEN tempo END),\r\n        3\r\n    ) AS \"Carro 2\"\r\n\r\nFROM v\r\nGROUP BY ymd\r\nORDER BY ymd;"
                     },
                     "version": "v0"
                   },
@@ -704,10 +712,10 @@
             "transformations": []
           }
         },
-        "description": "Melhor volta completa de cada dia, em segundos, para o Carro 1 e o Carro 2.",
+        "description": "Melhor payload_volta completa de cada dia, em segundos, para o Carro 1 e o Carro 2.",
         "id": 8,
         "links": [],
-        "title": "Tempo de volta por dia",
+        "title": "Tempo de payload_volta por dia",
         "vizConfig": {
           "group": "barchart",
           "kind": "VizConfig",
@@ -836,10 +844,12 @@
                       "connectionArgs": {
                         "catalog": "__default",
                         "database": "__default",
-                        "region": "__default"
+                        "region": "__default",
+                        "resultReuseEnabled": false,
+                        "resultReuseMaxAgeInMinutes": 60
                       },
                       "format": 1,
-                      "rawSQL": "WITH v AS (SELECT veiculo_id, sessao_id, volta, date_diff('millisecond', min(from_iso8601_timestamp(\"timestamp\")), max(from_iso8601_timestamp(\"timestamp\"))) / 1000.0 AS tempo FROM tb_trusted_ingestions WHERE veiculo_id IN ('${veiculo_a}', '${veiculo_b}') AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY veiculo_id, sessao_id, volta HAVING count(DISTINCT geolocalizacao_indice_ponto) >= 0.95 * max(geolocalizacao_total_pontos)), m AS (SELECT veiculo_id, sessao_id, min(tempo) AS melhor FROM v GROUP BY veiculo_id, sessao_id) SELECT t.veiculo_id AS veiculo_id, t.sessao_id AS sessao_id, concat(date_format(min(from_iso8601_timestamp(\"timestamp\")), '%d/%m'), ' / ', substr(t.sessao_id, 1, 8)) AS \"Data / sessão\", count(DISTINCT t.volta) AS \"Voltas\", concat(cast(cast(floor(m.melhor / 60) AS integer) AS varchar), ':', lpad(format('%.3f', m.melhor - 60 * floor(m.melhor / 60)), 6, '0')) AS \"Melhor volta\", round(avg(t.metricas_pressao_oleo_pressao_oleo_bar), 2) AS \"Pressão do óleo (bar)\", round(max(t.metricas_temperatura_arrefecimento_temperatura_arrefecimento_c), 1) AS \"Arrefecimento máx. (°C)\", round(100.0 * count_if(t.metricas_pressao_oleo_pressao_oleo_bar < ${oleo_min} OR t.metricas_pressao_oleo_pressao_oleo_bar > ${oleo_max} OR t.metricas_temperatura_arrefecimento_temperatura_arrefecimento_c > ${arref_max} OR t.metricas_temperatura_freio_de_temperatura_freio_c > ${freio_max} OR t.metricas_temperatura_freio_dd_temperatura_freio_c > ${freio_max} OR t.metricas_temperatura_freio_te_temperatura_freio_c > ${freio_max} OR t.metricas_temperatura_freio_td_temperatura_freio_c > ${freio_max} OR t.metricas_rpm_motor_rotacao_motor_rpm > ${rpm_max}) / NULLIF(count(*), 0), 1) AS \"Fora dos limites (%)\", 'Definir Carro 1' AS \"Carro 1\", 'Definir Carro 2' AS \"Carro 2\" FROM tb_trusted_ingestions t LEFT JOIN m ON m.veiculo_id = t.veiculo_id AND m.sessao_id = t.sessao_id WHERE t.veiculo_id IN ('${veiculo_a}', '${veiculo_b}') AND t.ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY t.veiculo_id, t.sessao_id, m.melhor ORDER BY min(from_iso8601_timestamp(\"timestamp\")) DESC"
+                      "rawSQL": "WITH v AS (\r\n    SELECT\r\n        ymd,\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_volta,\r\n\r\n        date_diff(\r\n            'millisecond',\r\n            MIN(payload_timestamp),\r\n            MAX(payload_timestamp)\r\n        ) / 1000.0 AS tempo\r\n\r\n    FROM tb_trusted_ingestions\r\n\r\n    WHERE veiculo_id IN ('${veiculo_a}', '${veiculo_b}')\r\n      AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n                  AND '${__to:date:YYYYMMDD}'\r\n\r\n    GROUP BY\r\n        ymd,\r\n        veiculo_id,\r\n        sessao_id,\r\n        payload_volta\r\n\r\n    HAVING COUNT(DISTINCT payload_geolocalizacao_indice_ponto)\r\n        >= 0.95 * MAX(payload_geolocalizacao_total_pontos)\r\n),\r\n\r\nm AS (\r\n    SELECT\r\n        ymd,\r\n        veiculo_id,\r\n        sessao_id,\r\n        MIN(tempo) AS melhor\r\n    FROM v\r\n    GROUP BY ymd, veiculo_id, sessao_id\r\n)\r\n\r\nSELECT\r\n    t.veiculo_id,\r\n    t.sessao_id,\r\n\r\n    CONCAT(\r\n        date_format(\r\n            CAST(date_parse(t.ymd, '%Y%m%d') AS date),\r\n            '%d/%m'\r\n        ),\r\n        ' / ',\r\n        SUBSTR(t.sessao_id, 1, 8)\r\n    ) AS \"Data / sessão\",\r\n\r\n    COUNT(DISTINCT t.payload_volta) AS \"payload_voltas\",\r\n\r\n    CONCAT(\r\n        CAST(CAST(FLOOR(m.melhor / 60) AS integer) AS varchar),\r\n        ':',\r\n        LPAD(\r\n            FORMAT('%.3f', m.melhor - 60 * FLOOR(m.melhor / 60)),\r\n            6,\r\n            '0'\r\n        )\r\n    ) AS \"Melhor payload_volta\",\r\n\r\n    ROUND(\r\n        AVG(t.payload_metricas_pressao_oleo_pressao_oleo_bar),\r\n        2\r\n    ) AS \"Pressão do óleo (bar)\",\r\n\r\n    ROUND(\r\n        MAX(t.payload_metricas_temperatura_arrefecimento_temperatura_arrefecimento_c),\r\n        1\r\n    ) AS \"Arrefecimento máx. (°C)\",\r\n\r\n    ROUND(\r\n        100.0 * COUNT_IF(\r\n            t.payload_metricas_pressao_oleo_pressao_oleo_bar < ${oleo_min}\r\n            OR t.payload_metricas_pressao_oleo_pressao_oleo_bar > ${oleo_max}\r\n            OR t.payload_metricas_temperatura_arrefecimento_temperatura_arrefecimento_c > ${arref_max}\r\n            OR t.payload_metricas_temperatura_freio_de_temperatura_freio_c > ${freio_max}\r\n            OR t.payload_metricas_temperatura_freio_dd_temperatura_freio_c > ${freio_max}\r\n            OR t.payload_metricas_temperatura_freio_te_temperatura_freio_c > ${freio_max}\r\n            OR t.payload_metricas_temperatura_freio_td_temperatura_freio_c > ${freio_max}\r\n            OR t.payload_metricas_rpm_motor_rotacao_motor_rpm > ${rpm_max}\r\n        ) / NULLIF(COUNT(*), 0),\r\n        1\r\n    ) AS \"Fora dos limites (%)\",\r\n\r\n    'Definir Carro 1' AS \"Carro 1\",\r\n    'Definir Carro 2' AS \"Carro 2\"\r\n\r\nFROM tb_trusted_ingestions t\r\n\r\nLEFT JOIN m\r\n    ON m.ymd = t.ymd\r\n   AND m.veiculo_id = t.veiculo_id\r\n   AND m.sessao_id = t.sessao_id\r\n\r\nWHERE t.veiculo_id IN ('${veiculo_a}', '${veiculo_b}')\r\n  AND t.ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n                AND '${__to:date:YYYYMMDD}'\r\n\r\nGROUP BY\r\n    t.ymd,\r\n    t.veiculo_id,\r\n    t.sessao_id,\r\n    m.melhor\r\n\r\nORDER BY t.ymd DESC, t.veiculo_id;"
                     },
                     "version": "v0"
                   },
@@ -1194,6 +1204,7 @@
           "text": "CAR_001",
           "value": "CAR_001"
         },
+        "definition": "",
         "hide": "dontHide",
         "includeAll": false,
         "label": "Carro 1",
@@ -1210,7 +1221,9 @@
             "connectionArgs": {
               "catalog": "__default",
               "database": "__default",
-              "region": "__default"
+              "region": "__default",
+              "resultReuseEnabled": false,
+              "resultReuseMaxAgeInMinutes": 60
             },
             "format": 1,
             "rawSQL": "SELECT DISTINCT veiculo_id FROM tb_trusted_ingestions WHERE ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' ORDER BY 1",
@@ -1230,9 +1243,10 @@
       "spec": {
         "allowCustomValue": true,
         "current": {
-          "text": "636bb25f-f902-4925-bf37-e0e3a79ea768",
-          "value": "636bb25f-f902-4925-bf37-e0e3a79ea768"
+          "text": "Treinamento  - 08/12/2026",
+          "value": "Treinamento  - 08/12/2026"
         },
+        "definition": "",
         "hide": "dontHide",
         "includeAll": false,
         "label": "Sessão X (Carro 1)",
@@ -1249,10 +1263,12 @@
             "connectionArgs": {
               "catalog": "__default",
               "database": "__default",
-              "region": "__default"
+              "region": "__default",
+              "resultReuseEnabled": false,
+              "resultReuseMaxAgeInMinutes": 60
             },
             "format": 1,
-            "rawSQL": "SELECT sessao_id FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_a}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY sessao_id ORDER BY min(from_iso8601_timestamp(\"timestamp\")) DESC",
+            "rawSQL": "SELECT\r\n    sessao_id\r\nFROM tb_trusted_ingestions\r\nWHERE veiculo_id = '${veiculo_a}'\r\n  AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n              AND '${__to:date:YYYYMMDD}'\r\nGROUP BY sessao_id\r\nORDER BY MIN(payload_timestamp) DESC;",
             "refId": "sessao_a"
           },
           "version": "v0"
@@ -1308,9 +1324,10 @@
       "spec": {
         "allowCustomValue": true,
         "current": {
-          "text": "254231f2-a987-4384-89b7-2f28613295d2",
-          "value": "254231f2-a987-4384-89b7-2f28613295d2"
+          "text": "Treinamento  - 08/12/2026",
+          "value": "Treinamento  - 08/12/2026"
         },
+        "definition": "",
         "hide": "dontHide",
         "includeAll": false,
         "label": "Sessão Y (Carro 2)",
@@ -1327,10 +1344,12 @@
             "connectionArgs": {
               "catalog": "__default",
               "database": "__default",
-              "region": "__default"
+              "region": "__default",
+              "resultReuseEnabled": false,
+              "resultReuseMaxAgeInMinutes": 60
             },
             "format": 1,
-            "rawSQL": "SELECT sessao_id FROM tb_trusted_ingestions WHERE veiculo_id = '${veiculo_b}' AND ymd BETWEEN '${__from:date:YYYYMMDD}' AND '${__to:date:YYYYMMDD}' GROUP BY sessao_id ORDER BY min(from_iso8601_timestamp(\"timestamp\")) DESC",
+            "rawSQL": "SELECT\r\n    sessao_id\r\nFROM tb_trusted_ingestions\r\nWHERE veiculo_id = '${veiculo_b}'\r\n  AND ymd BETWEEN '${__from:date:YYYYMMDD}'\r\n              AND '${__to:date:YYYYMMDD}'\r\nGROUP BY sessao_id\r\nORDER BY MIN(payload_timestamp) DESC;",
             "refId": "sessao_b"
           },
           "version": "v0"
@@ -1347,8 +1366,8 @@
       "spec": {
         "allowCustomValue": true,
         "current": {
-          "text": "Pressão do óleo",
-          "value": "metricas_pressao_oleo_pressao_oleo_bar"
+          "text": "Temperatura do freio - TE",
+          "value": "payload_metricas_temperatura_freio_te_temperatura_freio_c"
         },
         "hide": "dontHide",
         "includeAll": false,
@@ -1356,7 +1375,7 @@
         "multi": false,
         "name": "sensor",
         "options": [],
-        "query": "Temperatura do freio - DE : metricas_temperatura_freio_de_temperatura_freio_c, Temperatura do freio - DD : metricas_temperatura_freio_dd_temperatura_freio_c, Temperatura do freio - TE : metricas_temperatura_freio_te_temperatura_freio_c, Temperatura do freio - TD : metricas_temperatura_freio_td_temperatura_freio_c, Pressão do óleo : metricas_pressao_oleo_pressao_oleo_bar, Arrefecimento : metricas_temperatura_arrefecimento_temperatura_arrefecimento_c, Rotação do motor : metricas_rpm_motor_rotacao_motor_rpm, Temperatura do pneu - DE : metricas_temperatura_pressao_pneu_de_temperatura_pneu_c, Temperatura do pneu - DD : metricas_temperatura_pressao_pneu_dd_temperatura_pneu_c, Temperatura do pneu - TE : metricas_temperatura_pressao_pneu_te_temperatura_pneu_c, Temperatura do pneu - TD : metricas_temperatura_pressao_pneu_td_temperatura_pneu_c, Pressão do pneu - DE : metricas_temperatura_pressao_pneu_de_pressao_pneu_bar, Pressão do pneu - DD : metricas_temperatura_pressao_pneu_dd_pressao_pneu_bar, Pressão do pneu - TE : metricas_temperatura_pressao_pneu_te_pressao_pneu_bar, Pressão do pneu - TD : metricas_temperatura_pressao_pneu_td_pressao_pneu_bar",
+        "query": "Temperatura do freio - DE : payload_metricas_temperatura_freio_de_temperatura_freio_c, Temperatura do freio - DD : payload_metricas_temperatura_freio_dd_temperatura_freio_c, Temperatura do freio - TE : payload_metricas_temperatura_freio_te_temperatura_freio_c, Temperatura do freio - TD : payload_metricas_temperatura_freio_td_temperatura_freio_c, Pressão do óleo : payload_metricas_pressao_oleo_pressao_oleo_bar, Arrefecimento : payload_metricas_temperatura_arrefecimento_temperatura_arrefecimento_c, Rotação do motor : payload_metricas_rpm_motor_rotacao_motor_rpm, Temperatura do pneu - DE : payload_metricas_temperatura_pressao_pneu_de_temperatura_pneu_c, Temperatura do pneu - DD : payload_metricas_temperatura_pressao_pneu_dd_temperatura_pneu_c, Temperatura do pneu - TE : payload_metricas_temperatura_pressao_pneu_te_temperatura_pneu_c, Temperatura do pneu - TD : payload_metricas_temperatura_pressao_pneu_td_temperatura_pneu_c, Pressão do pneu - DE : payload_metricas_temperatura_pressao_pneu_de_pressao_pneu_bar, Pressão do pneu - DD : payload_metricas_temperatura_pressao_pneu_dd_pressao_pneu_bar, Pressão do pneu - TE : payload_metricas_temperatura_pressao_pneu_te_pressao_pneu_bar, Pressão do pneu - TD : payload_metricas_temperatura_pressao_pneu_td_pressao_pneu_bar",
         "skipUrlSync": false,
         "valuesFormat": "csv"
       }
