@@ -9,7 +9,7 @@ terraform {
 
   backend "azurerm" {
     resource_group_name  = "rg-g6-base"
-    storage_account_name = "sttfstateg6proj"
+    storage_account_name = "sttfstateg6new"
     container_name       = "tfstate"
     key                  = "worker.tfstate"
   }
@@ -25,7 +25,7 @@ data "terraform_remote_state" "rede" {
 
   config = {
     resource_group_name  = "rg-g6-base"
-    storage_account_name = "sttfstateg6proj"
+    storage_account_name = "sttfstateg6new"
     container_name       = "tfstate"
     key                  = "network.tfstate"
   }
@@ -37,7 +37,7 @@ data "terraform_remote_state" "mosquitto" {
 
   config = {
     resource_group_name  = "rg-g6-base"
-    storage_account_name = "sttfstateg6proj"
+    storage_account_name = "sttfstateg6new"
     container_name       = "tfstate"
     key                  = "mosquitto.tfstate"
   }

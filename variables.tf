@@ -26,7 +26,7 @@ variable "vm_size" {
 
 variable "key_vault_name" {
   type        = string
-  default     = "kv-g6-projeto-2026"
+  default     = "kv-g6-2026-r8x4"
   description = "Key Vault da base (criado em g6-infra/base-azure)."
 }
 
