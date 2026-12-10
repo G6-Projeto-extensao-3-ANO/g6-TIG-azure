@@ -1172,7 +1172,7 @@
       "15m"
     ],
     "fiscalYearStartMonth": 0,
-    "from": "now-5d",
+    "from": "now-7d",
     "hideTimepicker": false,
     "quickRanges": [
       {
@@ -1285,8 +1285,8 @@
       "spec": {
         "allowCustomValue": true,
         "current": {
-          "text": "CAR_002",
-          "value": "CAR_002"
+          "text": "CAR_004",
+          "value": "CAR_004"
         },
         "hide": "dontHide",
         "includeAll": false,
@@ -1366,8 +1366,8 @@
       "spec": {
         "allowCustomValue": true,
         "current": {
-          "text": "Temperatura do freio - TE",
-          "value": "payload_metricas_temperatura_freio_te_temperatura_freio_c"
+          "text": "Pressão do óleo",
+          "value": "payload_metricas_pressao_oleo_pressao_oleo_bar"
         },
         "hide": "dontHide",
         "includeAll": false,
